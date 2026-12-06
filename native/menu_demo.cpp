@@ -3,12 +3,21 @@
 #include <mod/logger.h>
 #include <mod/menu/menu.h>
 #include <src/logic.h>
+#include <src/transition_overlay.h>
 
 namespace MenuDemo {
 namespace {
 int g_hour = 12;
 int g_minute = 0;
 int g_weather = 0;
+
+void OpenScreenWithFade(void *data) {
+    if (!data)
+        return;
+
+    SAAM::TransitionOverlay::StartFadeIn(190);
+    Menu::Open(static_cast<Menu::Screen *>(data));
+}
 
 void OnHourChanged(int, int value, void *) {
     g_hour = value;
@@ -52,15 +61,15 @@ void Init(const char *modName) {
     tools->AddButton("Teleport to Waypoint", OnTeleport);
 
     Menu::Carousel *root = Menu::NewCarousel();
-    root->AddTile("World", "menu_mainsettings", world);
-    root->AddTile("Player", "menu_mainstats", player);
-    root->AddTile("Tools", "menu_mainplay", tools);
+    root->AddTile("World", "menu_mainsettings", OpenScreenWithFade, world);
+    root->AddTile("Player", "menu_mainstats", OpenScreenWithFade, player);
+    root->AddTile("Tools", "menu_mainplay", OpenScreenWithFade, tools);
 
-    // Expose the SAAM feature hub from the title screen as well as in-game menus.
-    // This adds a native tile; it does not replace the stock title-screen layout or background.
-    Menu::AddTile(Menu::Location::MainMenu, modName, "menu_mainsettings", root);
-    Menu::AddTile(Menu::Location::Pause, modName, "menu_mainsettings", root);
-    Menu::AddTile(Menu::Location::Settings, modName, "menu_mainsettings", root);
+    // The title, Pause and Settings entries open the same native SAAM hub.
+    // The fade is an overlay reveal; the stock GTA frontend remains responsible for menu rendering.
+    Menu::AddTile(Menu::Location::MainMenu, modName, "menu_mainsettings", OpenScreenWithFade, root);
+    Menu::AddTile(Menu::Location::Pause, modName, "menu_mainsettings", OpenScreenWithFade, root);
+    Menu::AddTile(Menu::Location::Settings, modName, "menu_mainsettings", OpenScreenWithFade, root);
     Menu::AddLabel(Menu::Tab::Game, "SAAM", "0.1 - ARM32");
 }
 } // namespace MenuDemo
