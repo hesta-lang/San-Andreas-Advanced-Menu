@@ -1,7 +1,7 @@
 # SAAM architecture
 
 ## Target
-- GTA San Andreas Android 2.00
+- GTA SA Android 2.00
 - ARM32 / armeabi-v7a
 - AML Core 1.3.0+ target (runtime compatibility still requires device testing)
 - Android_Unprotected installation
@@ -16,6 +16,20 @@ The build workflow fetches that upstream template at a fixed commit, overlays SA
 implementation, and compiles only armeabi-v7a. Upstream files and their third-party licenses are kept in the
 temporary Actions workspace rather than copied into this repository.
 
+## Transition integration
+The first animation slice uses the template's shared ImGui/RenderWare backend to draw a temporary black
+foreground scrim over the game's already-switched native menu. The scrim fades linearly from opaque to
+transparent (190 ms default) when opening the SAAM hub from the title/Pause/Settings frontend or opening
+World, Player, or Tools from the SAAM hub.
+
+This is a reveal transition, not a custom replacement menu. The original GTA frontend still creates and draws
+all menu screens. The transition request is sent by the native tile callback and consumed by the render-thread
+callback through atomics. The transition update itself is allocation-free.
+
+Back navigation and stock GTA screen transitions are not intercepted in this first slice. They remain native
+game behavior until a safe, verified screen-stack hook is implemented. If the ImGui/RenderWare backend cannot
+initialize, SAAM falls back to its existing native menus without the transition effect.
+
 ## CLEO and native split
 - CLEO scripts are planned for script-level actions and user-editable automation.
 - The AML .so owns native frontend registration, game hooks, RenderWare access and operations that need
@@ -24,4 +38,5 @@ temporary Actions workspace rather than copied into this repository.
 
 ## Current milestone
 The first build is a native frontend proof of concept: Pause/Settings tiles, World/Player/Tools screens,
-time sliders, weather options, restore-weather and waypoint teleport. This is not yet a device-verified release.
+time sliders, weather options, restore-weather and waypoint teleport. The initial transition overlay adds
+a fade-in reveal to SAAM-owned screen openings; this is not yet a device-verified release.
