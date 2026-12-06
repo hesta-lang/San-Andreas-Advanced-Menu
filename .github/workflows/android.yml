@@ -32,13 +32,15 @@ jobs:
           cp native/main.cpp build-base/main.cpp
           cp native/menu_demo.cpp build-base/src/menu_demo.cpp
           cp native/menu_demo.h build-base/src/menu_demo.h
+          cp native/player_actions.cpp build-base/src/player_actions.cpp
+          cp native/player_actions.h build-base/src/player_actions.h
           cp native/transition_manager.cpp build-base/src/transition_manager.cpp
           cp native/transition_manager.h build-base/src/transition_manager.h
           cp native/transition_overlay.cpp build-base/src/transition_overlay.cpp
           cp native/transition_overlay.h build-base/src/transition_overlay.h
           sed -i 's/LOCAL_MODULE    := modtemplate/LOCAL_MODULE    := saam/' build-base/Android.mk
           sed -i 's/^APP_ABI :=.*/APP_ABI := armeabi-v7a/' build-base/Application.mk
-          sed -i '/LOCAL_CFLAGS +=/i LOCAL_SRC_FILES += src/transition_manager.cpp src/transition_overlay.cpp' build-base/Android.mk
+          sed -i '/LOCAL_CFLAGS +=/i LOCAL_SRC_FILES += src/player_actions.cpp src/transition_manager.cpp src/transition_overlay.cpp' build-base/Android.mk
 
       - name: Build ARM32 plugin
         run: |
