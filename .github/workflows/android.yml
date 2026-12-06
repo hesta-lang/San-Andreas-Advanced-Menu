@@ -32,6 +32,8 @@ jobs:
           cp native/main.cpp build-base/main.cpp
           cp native/menu_demo.cpp build-base/src/menu_demo.cpp
           cp native/menu_demo.h build-base/src/menu_demo.h
+          cp native/logic.cpp build-base/src/logic.cpp
+          cp native/logic.h build-base/src/logic.h
           cp native/player_actions.cpp build-base/src/player_actions.cpp
           cp native/player_actions.h build-base/src/player_actions.h
           cp native/transition_manager.cpp build-base/src/transition_manager.cpp
