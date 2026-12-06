@@ -11,27 +11,30 @@ advanced in-game trainer menu; it does not port or copy TrueMenu code, assets, o
 - GitHub Actions build; no local PC toolchain required
 
 ## What this project changes
-SAAM adds a native entry to the title, Pause and Settings menus, then opens native GTA list/carousel screens.
-It does not replace the stock frontend renderer. Menu actions are connected to game-side callbacks rather than
-being decorative controls.
+SAAM registers a native entry in the title, Pause and Settings menus, then opens native GTA list/carousel screens.
+The game's own menu system handles selection, touch input, scrolling, sliders and callbacks; SAAM is not a
+decorative overlay pretending to be a menu.
 
-## Functional controls currently implemented
-- World: set game hour/minute, select one of eight weather presets, restore natural weather
-- Player: restore health, restore armor, set wanted level from 0 to 6, clear wanted level
-- Tools: teleport the player or current vehicle to the map waypoint after loading destination collision
-- Navigation: native carousel tiles open the corresponding SAAM screens
+## Functional controls
+- **World:** hour/minute sliders change the in-game clock; weather selection applies a real weather preset;
+  Restore Natural Weather releases the forced weather.
+- **Player:** Restore Health sets the player's health to their current maximum; Restore Armor sets armor to 100;
+  Wanted Level applies the selected level (0–6); Clear Wanted Level resets it.
+- **Tools:** Teleport to Waypoint reads the game's waypoint blip, streams the destination/collision and teleports
+  the player or current vehicle. It reports when no waypoint or player is available.
+
+The native callbacks run on the game thread. Actions that require a loaded player return a clear log message when
+used from a title/menu state without an active player. Labels are informational and are not presented as buttons.
 
 ## Transitions
-SAAM currently applies a configurable black-scrim reveal when opening the hub and its child screens.
-This does not animate stock GTA screens or intercept the native Back action yet. The uploaded reference video
-shows the Pause map preview expanding into the full map and then separate map zoom/pan behavior. These are
-different systems: map viewport animation will be implemented separately from page transitions, after the
-native map rendering/input path is identified. No fake map controls are added.
+The current animation slice is a short black-scrim fade-in when opening the SAAM hub or its child screens.
+It does not yet animate stock GTA pages, Options tabs, Pause-to-Map expansion, or map pan/zoom. Those behaviors
+remain separate implementation tasks and will not be faked with a global zoom.
 
 ## Build
-Open Actions → Android ARM32 Build → Run workflow, or push a commit to main.
-The workflow fetches a pinned MIT-licensed AML GTA SA template, overlays SAAM's native sources and compiles
-libSAAM.so. A green build confirms compilation only; runtime compatibility still requires testing on the phone.
+Open **Actions → Android ARM32 Build → Run workflow**, or push a commit to main.
+The workflow fetches a pinned MIT-licensed AML GTA SA template, overlays SAAM's own native sources and compiles
+libSAAM.so. A successful compile is not proof of on-device compatibility.
 
 ## Installation
 Copy libSAAM.so from the Actions artifact into:
