@@ -11,7 +11,7 @@ advanced in-game trainer menu; it does not port or copy TrueMenu code, assets, o
 - GitHub Actions build; no local PC toolchain required
 
 ## What this project changes
-SAAM adds entries to the game's **native Pause and Settings menus**, then opens native GTA list/carousel screens.
+SAAM adds a native entry to the **title, Pause and Settings menus**, then opens native GTA list/carousel screens. The title-screen entry currently opens the SAAM feature hub; it does not yet replace the stock title-screen layout, background or selection rendering.
 It also uses native Settings rows, options and sliders. It is not limited to a floating visual overlay.
 
 ## First milestone
