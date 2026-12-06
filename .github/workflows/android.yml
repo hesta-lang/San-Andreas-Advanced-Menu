@@ -1,0 +1,49 @@
+name: Android ARM32 Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm32:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SAAM
+        uses: actions/checkout@v4
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
+
+      - name: Fetch pinned AML GTA SA template
+        run: |
+          git clone https://github.com/kudanilll/gtasa-android-plugins-base.git build-base
+          cd build-base
+          git checkout 9b0f47714f3206cbbb2ef5870f276c0fb21155f4
+
+      - name: Overlay SAAM native module
+        run: |
+          cp native/main.cpp build-base/main.cpp
+          cp native/menu_demo.cpp build-base/src/menu_demo.cpp
+          cp native/menu_demo.h build-base/src/menu_demo.h
+          sed -i 's/LOCAL_MODULE    := modtemplate/LOCAL_MODULE    := saam/' build-base/Android.mk
+          sed -i 's/^APP_ABI :=.*/APP_ABI := armeabi-v7a/' build-base/Application.mk
+
+      - name: Build ARM32 plugin
+        run: |
+          cd build-base
+          ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk NDK_DEBUG=0
+          mkdir -p ../dist
+          cp libs/armeabi-v7a/libsaam.so ../dist/libSAAM.so
+
+      - name: Upload ARM32 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SAAM-ARM32
+          path: dist/libSAAM.so
