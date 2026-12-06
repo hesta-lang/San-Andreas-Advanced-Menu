@@ -56,6 +56,9 @@ void Init(const char *modName) {
     root->AddTile("Player", "menu_mainstats", player);
     root->AddTile("Tools", "menu_mainplay", tools);
 
+    // Expose the SAAM feature hub from the title screen as well as in-game menus.
+    // This adds a native tile; it does not replace the stock title-screen layout or background.
+    Menu::AddTile(Menu::Location::MainMenu, modName, "menu_mainsettings", root);
     Menu::AddTile(Menu::Location::Pause, modName, "menu_mainsettings", root);
     Menu::AddTile(Menu::Location::Settings, modName, "menu_mainsettings", root);
     Menu::AddLabel(Menu::Tab::Game, "SAAM", "0.1 - ARM32");
