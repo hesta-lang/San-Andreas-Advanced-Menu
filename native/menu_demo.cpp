@@ -3,6 +3,7 @@
 #include <mod/logger.h>
 #include <mod/menu/menu.h>
 #include <src/logic.h>
+#include <src/player_actions.h>
 #include <src/transition_overlay.h>
 
 namespace MenuDemo {
@@ -13,14 +14,12 @@ int g_weather = 0;
 int g_wantedLevel = 0;
 
 void OpenScreenWithFade(void *data) {
-    if (!data) return;
+    if (!data)
+        return;
     Menu::Open(static_cast<Menu::Screen *>(data));
     SAAM::TransitionOverlay::StartFadeIn(190);
 }
 
-void LogAction(const char *result) {
-    logger->Info("SAAM action: %s", result ? result : "unknown result");
-}
 void OnHourChanged(int, int value, void *) {
     g_hour = value;
     Logic::SetTime(g_hour, g_minute);
@@ -33,20 +32,26 @@ void OnWeatherChanged(int, int value, void *) {
     g_weather = value;
     Logic::SetWeatherPreset(g_weather);
 }
-void OnWantedLevelChanged(int, int value, void *) {
-    g_wantedLevel = value;
-    LogAction(Logic::SetWantedLevel(g_wantedLevel));
-}
 void OnRestoreWeather(void *) {
     Logic::RestoreWeather();
     logger->Info("SAAM: natural weather restored");
 }
-void OnTeleport(void *) { LogAction(Logic::TeleportToWaypoint()); }
-void OnRestoreHealth(void *) { LogAction(Logic::RestoreHealth()); }
-void OnRestoreArmor(void *) { LogAction(Logic::RestoreArmor()); }
-void OnClearWanted(void *) {
+void OnRestoreHealth(void *) {
+    logger->Info("SAAM: %s", PlayerActions::RestoreHealth() ? "health restored" : "player unavailable");
+}
+void OnRestoreArmor(void *) {
+    logger->Info("SAAM: %s", PlayerActions::RestoreArmor() ? "armor restored" : "player unavailable");
+}
+void OnWantedLevelChanged(int, int value, void *) {
+    g_wantedLevel = value;
+    logger->Info("SAAM: %s", PlayerActions::SetWantedLevel(g_wantedLevel) ? "wanted level updated" : "player unavailable");
+}
+void OnClearWantedLevel(void *) {
     g_wantedLevel = 0;
-    LogAction(Logic::ClearWantedLevel());
+    logger->Info("SAAM: %s", PlayerActions::SetWantedLevel(0) ? "wanted level cleared" : "player unavailable");
+}
+void OnTeleport(void *) {
+    logger->Info("SAAM: %s", Logic::TeleportToWaypoint());
 }
 } // namespace
 
@@ -63,7 +68,7 @@ void Init(const char *modName) {
     player->AddButton("Restore Health", OnRestoreHealth);
     player->AddButton("Restore Armor", OnRestoreArmor);
     player->AddSlider("Wanted Level", 0, 6, g_wantedLevel, OnWantedLevelChanged);
-    player->AddButton("Clear Wanted Level", OnClearWanted);
+    player->AddButton("Clear Wanted Level", OnClearWantedLevel);
 
     Menu::List *tools = Menu::NewList("Tools");
     tools->AddButton("Teleport to Waypoint", OnTeleport);
