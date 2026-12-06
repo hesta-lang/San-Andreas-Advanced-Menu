@@ -10,37 +10,43 @@ namespace {
 int g_hour = 12;
 int g_minute = 0;
 int g_weather = 0;
+int g_wantedLevel = 0;
 
 void OpenScreenWithFade(void *data) {
-    if (!data)
-        return;
-
-    SAAM::TransitionOverlay::StartFadeIn(190);
+    if (!data) return;
     Menu::Open(static_cast<Menu::Screen *>(data));
+    SAAM::TransitionOverlay::StartFadeIn(190);
 }
 
+void LogAction(const char *result) {
+    logger->Info("SAAM action: %s", result ? result : "unknown result");
+}
 void OnHourChanged(int, int value, void *) {
     g_hour = value;
     Logic::SetTime(g_hour, g_minute);
 }
-
 void OnMinuteChanged(int, int value, void *) {
     g_minute = value;
     Logic::SetTime(g_hour, g_minute);
 }
-
 void OnWeatherChanged(int, int value, void *) {
     g_weather = value;
     Logic::SetWeatherPreset(g_weather);
 }
-
+void OnWantedLevelChanged(int, int value, void *) {
+    g_wantedLevel = value;
+    LogAction(Logic::SetWantedLevel(g_wantedLevel));
+}
 void OnRestoreWeather(void *) {
     Logic::RestoreWeather();
     logger->Info("SAAM: natural weather restored");
 }
-
-void OnTeleport(void *) {
-    logger->Info("SAAM: %s", Logic::TeleportToWaypoint());
+void OnTeleport(void *) { LogAction(Logic::TeleportToWaypoint()); }
+void OnRestoreHealth(void *) { LogAction(Logic::RestoreHealth()); }
+void OnRestoreArmor(void *) { LogAction(Logic::RestoreArmor()); }
+void OnClearWanted(void *) {
+    g_wantedLevel = 0;
+    LogAction(Logic::ClearWantedLevel());
 }
 } // namespace
 
@@ -54,8 +60,10 @@ void Init(const char *modName) {
     world->AddButton("Restore Natural Weather", OnRestoreWeather);
 
     Menu::List *player = Menu::NewList("Player");
-    player->AddLabel("Status", "Native menu ready");
-    player->AddLabel("Modules", "More features planned");
+    player->AddButton("Restore Health", OnRestoreHealth);
+    player->AddButton("Restore Armor", OnRestoreArmor);
+    player->AddSlider("Wanted Level", 0, 6, g_wantedLevel, OnWantedLevelChanged);
+    player->AddButton("Clear Wanted Level", OnClearWanted);
 
     Menu::List *tools = Menu::NewList("Tools");
     tools->AddButton("Teleport to Waypoint", OnTeleport);
@@ -65,11 +73,9 @@ void Init(const char *modName) {
     root->AddTile("Player", "menu_mainstats", OpenScreenWithFade, player);
     root->AddTile("Tools", "menu_mainplay", OpenScreenWithFade, tools);
 
-    // The title, Pause and Settings entries open the same native SAAM hub.
-    // The fade is an overlay reveal; the stock GTA frontend remains responsible for menu rendering.
     Menu::AddTile(Menu::Location::MainMenu, modName, "menu_mainsettings", OpenScreenWithFade, root);
     Menu::AddTile(Menu::Location::Pause, modName, "menu_mainsettings", OpenScreenWithFade, root);
     Menu::AddTile(Menu::Location::Settings, modName, "menu_mainsettings", OpenScreenWithFade, root);
-    Menu::AddLabel(Menu::Tab::Game, "SAAM", "0.1 - ARM32");
+    Menu::AddLabel(Menu::Tab::Game, "SAAM", "0.2 - ARM32");
 }
 } // namespace MenuDemo
