@@ -368,3 +368,24 @@ For each observation, store the evidence and confidence in a transition table. D
 ## 16. Current decision
 
 Implement the architecture incrementally. The only transition primitive currently suitable for an initial implementation is the provisional **hard cut + synchronized linear fade-in** for the page changes measured in the earlier selected-frame analysis. The initial menu entrance may use per-layer delays after verification. Pause, Map, Brief, Stats, and Game effects remain uncommitted pending higher-rate inspection.
+
+
+## 17. First implementation slice (2026-12-06)
+
+The repository now contains an initial ARM32 implementation of a **black-scrim fade-in reveal**:
+
+- `native/transition_manager.h/.cpp`: allocation-free transition state, normalized progress, clamped linear interpolation, and configurable duration.
+- `native/transition_overlay.h/.cpp`: RenderWare/ImGui foreground scrim. The render callback consumes transition requests using atomics, so menu callbacks do not directly mutate render-thread animation state.
+- `native/menu_demo.cpp`: requests the reveal when opening the SAAM hub from the title/Pause/Settings menus and when opening the World, Player, or Tools screens.
+- `native/main.cpp`: initializes the ImGui/RenderWare backend. If initialization fails, the native menu continues without the visual effect.
+- `.github/workflows/android.yml`: copies and compiles the new sources into the ARM32 plugin.
+
+**Current effect:** the screen has already changed through the game's native menu API; a full-screen black foreground scrim starts opaque and fades to transparent over a default 190 ms. This is a reveal approximation of the measured page fade-in, not alpha modulation of individual native menu widgets.
+
+**Current scope limitations:**
+- Only SAAM navigation actions routed through SAAM callbacks trigger this fade.
+- Back navigation, stock GTA frontend transitions, and category changes internal to the game's native menu are not intercepted.
+- The implementation has not yet been verified on the target phone.
+- The 190 ms duration remains configurable and provisional.
+
+The next milestone is to confirm the ARM32 workflow and on-device behavior. Do not claim full TrueMenu-style screen transition coverage until native menu stack transitions can be observed and intercepted safely.
