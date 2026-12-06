@@ -105,3 +105,30 @@ For each new control, document: input source, callback, game API, preconditions,
 - Repeated navigation does not corrupt the native menu stack.
 - No false claim of map, save/load, stats, or pause functionality before their native operations are connected.
 - Device compatibility is claimed only after testing on the target phone.
+
+
+## 18. Functional input and action status (2026-12-06)
+
+The current frontend is not a static visual mock-up. The pinned native menu module owns touch/controller selection,
+scrolling, option cycling, slider dragging, and callback dispatch. SAAM uses those callbacks for the following
+game-side operations:
+
+| Menu control | Actual operation | Status |
+|---|---|---|
+| Hour / Minute | Calls the game's clock setter | Implemented in code; device test pending |
+| Weather | Forces one of eight game weather presets | Implemented in code; device test pending |
+| Restore Natural Weather | Releases forced weather | Implemented in code; device test pending |
+| Restore Health | Sets player health to the current maximum | Implemented in code; device test pending |
+| Restore Armor | Sets player armor to 100 | Implemented in code; device test pending |
+| Wanted Level | Calls the player wanted-level setter (0–6) | Implemented in code; device test pending |
+| Clear Wanted Level | Sets wanted level to zero | Implemented in code; device test pending |
+| Teleport to Waypoint | Finds the radar waypoint, streams the destination and teleports the player/current vehicle | Implemented in code; device test pending |
+
+Actions requiring a loaded player report that condition rather than silently pretending to succeed. The existing
+native GTA title/Pause/Settings menus remain in control of their original Resume, New Game, Load Game, Options,
+and Quit actions; SAAM has not replaced those game flows with fake equivalents.
+
+The transition engine is still intentionally limited to the fade-in reveal. Map expansion and map pan/zoom are
+not implemented because the current SAAM screen stack does not own the stock game's map viewport. A future map
+adapter must bind to the actual native map lifecycle and transform its viewport, rather than scaling the entire
+screen or merely animating a decorative map image.
