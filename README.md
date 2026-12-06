@@ -11,28 +11,30 @@ advanced in-game trainer menu; it does not port or copy TrueMenu code, assets, o
 - GitHub Actions build; no local PC toolchain required
 
 ## What this project changes
-SAAM adds a native entry to the **title, Pause and Settings menus**, then opens native GTA list/carousel screens. The title-screen entry currently opens the SAAM feature hub; it does not yet replace the stock title-screen layout, background or selection rendering.
-It also uses native Settings rows, options and sliders. A first transition overlay reveals SAAM's hub and child screens with a configurable linear fade-in; it does not replace the game's native menu renderer or animate stock GTA screens.
+SAAM adds a native entry to the title, Pause and Settings menus, then opens native GTA list/carousel screens.
+It does not replace the stock frontend renderer. Menu actions are connected to game-side callbacks rather than
+being decorative controls.
 
-## First milestone
-- World screen: hour/minute controls and weather presets
-- Restore natural weather
-- Tools screen: teleport to map waypoint
-- Player screen reserved for future modules
-- Initial 190 ms fade-in when opening the SAAM hub and its World/Player/Tools screens
-- ARM32-only GitHub Actions artifact
+## Functional controls currently implemented
+- World: set game hour/minute, select one of eight weather presets, restore natural weather
+- Player: restore health, restore armor, set wanted level from 0 to 6, clear wanted level
+- Tools: teleport the player or current vehicle to the map waypoint after loading destination collision
+- Navigation: native carousel tiles open the corresponding SAAM screens
+
+## Transitions
+SAAM currently applies a configurable black-scrim reveal when opening the hub and its child screens.
+This does not animate stock GTA screens or intercept the native Back action yet. The uploaded reference video
+shows the Pause map preview expanding into the full map and then separate map zoom/pan behavior. These are
+different systems: map viewport animation will be implemented separately from page transitions, after the
+native map rendering/input path is identified. No fake map controls are added.
 
 ## Build
-Open **Actions → Android ARM32 Build → Run workflow**, or push a commit to main.
-The workflow fetches a pinned MIT-licensed AML GTA SA template, overlays SAAM's own native sources and compiles
-libSAAM.so. The first build is a compile/integration test, not a claim of confirmed on-device compatibility.
+Open Actions → Android ARM32 Build → Run workflow, or push a commit to main.
+The workflow fetches a pinned MIT-licensed AML GTA SA template, overlays SAAM's native sources and compiles
+libSAAM.so. A green build confirms compilation only; runtime compatibility still requires testing on the phone.
 
 ## Installation
 Copy libSAAM.so from the Actions artifact into:
 Android_Unprotected/data/com.rockstargames.gtasa/mods/
-
-## CLEO integration
-CLEO support is planned as a separate script layer. Native menu registration and game-structure operations remain
-in the AML plugin. A CLEO-to-native bridge will be implemented after the base plugin is confirmed working.
 
 See docs/ARCHITECTURE.md and docs/SAAM_ANIMATION_ARCHITECTURE.md for implementation details.
