@@ -1,391 +1,107 @@
 # SAAM Animation Architecture
 
-**Status:** design specification — not implemented  
+**Status:** incremental implementation  
 **Target:** GTA San Andreas Android 2.00, ARM32 (`armeabi-v7a`), AML Core 1.3.0+, Android_Unprotected, RenderWare  
-**Scope:** original SAAM interface transitions and animation behavior. This document does not authorize or describe copying TrueMenu code, assets, or protected UI resources.
+**Reference:** user-supplied TrueMenu video, 91.26 s, 1280x720, approximately 60 fps.
 
-## 1. Purpose and evidence policy
+## 1. Evidence rules
 
-This document defines a modular animation architecture for SAAM. It combines the existing repository architecture with observations reported from analysis of the TrueMenu reference video.
+The video was reopened and inspected around the Pause/Map sequence. Observations below are limited to what is visible; they do not imply access to TrueMenu source code or its internal implementation.
 
-The reference analysis is incomplete: some sections were inspected at approximately 0.5 fps and critical windows at approximately 3 fps. Those samples can identify screens and broad behavior, but cannot establish exact sub-second durations, easing curves, or per-frame transforms. Earlier, more detailed inspection of selected frames reported approximately 183–200 ms linear fade-ins for Options/page changes. Treat those measurements as provisional until reproduced against the source video.
+- **Observed:** directly visible in the supplied recording.
+- **Timing range:** bounded by sampled timestamps, not a frame-accurate measurement.
+- **Unverified:** the visual cause or exact implementation is unknown.
 
-Every behavior must be tracked as one of:
+Do not convert a visual observation into a guessed native game API.
 
-- **Confirmed (selected-frame evidence):** directly measured or clearly visible in inspected frames.
-- **Observed, timing uncertain:** the behavior is visible, but sample spacing prevents precise timing.
-- **Hypothesis:** plausible interpretation that needs frame-by-frame verification.
-- **Not measured:** no reliable evidence yet.
+## 2. Reference behavior
 
-Do not turn an estimated 333 ms sample interval into a hard-coded animation duration.
-
-## 2. Target and integration constraints
-
-- GTA SA Android 2.00.
-- ARM32 only: `armeabi-v7a`.
-- AML Core 1.3.0+ is the compatibility target; runtime compatibility still requires device testing.
-- Android_Unprotected installation.
-- RenderWare/native frontend integration through the existing AML plugin.
-- Keep the current native frontend proof of concept working. Animation work must not replace or destabilize existing menu registration, list/carousel screens, options, or sliders.
-- Avoid per-frame heap allocation and expensive full-screen effects on the target device.
-- Do not assume desktop TrueMenu behavior or PC-only APIs are available on Android.
-
-## 3. Reference screen inventory
-
-The supplied video analysis reports these screens and areas. This is an inventory of observed content, not a commitment to reproduce its exact visual design:
-
-| Screen / state | Observed structure | Evidence status |
+| Area | Observation | Engineering interpretation |
 |---|---|---|
-| Legal/title splash | Stock GTA SA legal/intro content | Original-game content; not a SAAM effect |
-| Main menu | Logo, vertical actions, save metadata, bottom prompts | Observed |
-| Loading modal | Dark translucent panel, title, message, circular indicator | Observed; panel appeared immediately in selected-frame analysis |
-| Stock loading screen | Artwork and progress bar | Original-game content |
-| Gameplay | World, player, HUD, zone label | Observed |
-| Pause | Header, save/session metadata, map preview, bottom categories | Observed |
-| Map | Full map, filters, zoom indicator, location details, control legend | Observed; navigation animation not measured |
-| Brief | Message panel / empty-state text | Observed |
-| Stats | Category list and context-dependent right panel | Observed |
-| Options | Tabs, settings list, contextual detail panel | Observed |
-| Game | Load, Save, Delete, New Game tabs and slot details | Observed |
-
-The project may implement a different original layout. The inventory exists to guide state coverage and navigation testing.
-
-## 4. Evidence-backed animation catalog
-
-### 4.1 Provisional behaviors
-
-| Behavior | Current evidence | Implementation decision |
-|---|---|---|
-| Main/Options page change | Selected-frame inspection reported outgoing page removed in a hard cut, then incoming page and background scrim fade in together over about 183–200 ms, approximately linear | Implement a configurable cut + fade-in primitive; keep duration configurable |
-| Options tab change | Similar synchronized fade-in after a one-frame replacement was reported | Reuse the primitive provisionally; verify every tab and panel |
-| Options → Main | Similar cut + fade-in reported | Reuse provisionally |
-| Initial main-menu appearance | Staggered layer entry reported; logo and controls did not all begin together | Support per-layer delay; do not infer exact timings for every layer |
-| Loading modal | Appeared in one frame in selected-frame inspection | Keep modal presentation instant unless further evidence contradicts this |
-| Pause / Map / Brief / Stats / Game transitions | Broad changes visible in low-rate sampling; some reports describe map expansion/contraction and blurred background | Do not lock effect, duration, or easing yet; collect frame-level evidence |
-
-### 4.2 Explicitly unverified
-
-No reliable final measurement currently establishes:
-- exact Pause open/close animation;
-- whether the background blur is generated by TrueMenu, is a static image treatment, or comes from the game;
-- whether Pause → Map is a scale transform, a viewport/container expansion, a map camera operation, or a screen replacement;
-- Map → Pause reverse behavior;
-- transitions involving Brief, Stats, and Game at native-frame precision;
-- cursor, selection marker, spinner, and progress-bar animation curves;
-- whether world simulation is frozen immediately or after a short delay.
-
-Do not implement Slide, Zoom, Crossfade, blur, or complex masks as default effects without evidence.
-
-## 5. Navigation model
-
-Represent navigation as explicit states and events, not as direct rendering calls.
-
-Suggested state identifiers:
-
-- `MAIN_MENU`
-- `PAUSE`
-- `MAP`
-- `BRIEF`
-- `STATS`
-- `OPTIONS`
-- `GAME`
-- `LOADING_MODAL`
-- `GAMEPLAY`
-
-Subcategories (Options tabs, Stats categories, Game tabs, map filters) should normally be state data within their parent screen, not separate top-level screens, unless their lifecycle requires independent transitions.
-
-Navigation request flow:
-
-1. Input is translated into a semantic navigation event.
-2. MenuStateManager validates the event and resolves the target.
-3. TransitionManager snapshots the outgoing and incoming visual states.
-4. The renderer draws both layers while the transition is active.
-5. On completion, the target becomes the sole active screen and the outgoing layer is released.
-
-Repeated requests during an active transition need a defined policy. Initial implementation should queue at most one navigation request or reject input until completion; do not mutate the active transition's endpoints halfway through.
-
-## 6. Module responsibilities
-
-### MenuStateManager
-Owns the logical current screen, subcategory selection, and navigation rules. It does not render or pause world simulation.
-
-### TransitionManager
-Owns one active screen-to-screen transition: source, destination, elapsed time, duration, transition type, easing, and completion. It coordinates transition lifecycle but does not own screen-specific input.
-
-### TransitionController
-Evaluates the transition's normalized progress and produces visual state for outgoing/incoming layers. It should be a small deterministic component.
-
-### AnimationController
-Updates independent UI animations (selection marker, spinner, progress, per-layer entrance delays). Animations should be data-driven and allocation-free during frame updates.
-
-### AnimationInterpolator
-Provides clamped easing functions. Linear is the default where evidence supports it. Easing is selected per animation, not globally.
-
-### LayerRenderer
-Draws background/scrim, outgoing screen, incoming screen, and prompts in a defined order. It owns RenderWare render-state setup/restore and alpha-blended drawing. It must restore every modified render state to avoid contaminating the game's renderer.
-
-### InputManager
-Converts touch, controller, and keyboard/game input into semantic commands. It should prevent accidental double navigation while a transition is active.
-
-### MapController
-Owns map zoom, pan, cursor, filters, selected location, and map-specific interaction. Map navigation animation is distinct from the transition that opens or closes the Map screen.
-
-### LoadingController
-Owns loading-modal visibility and spinner/progress state. It must not assume the game's loading screen is controlled by SAAM.
-
-### GamePauseController
-Separate from the modules above. Owns only world-simulation pause/resume integration and its verified lifecycle. Navigating Pause → Map → Stats must not call pause/resume repeatedly.
-
-## 7. Data structures (illustrative C++)
-
-These structures are a design sketch, not drop-in code. Adapt names and types to the repository's existing C++ standard and APIs.
-
-```cpp
-enum class TransitionKind {
-    CutFadeIn,
-    FadeOutIn,
-    Scale,
-    Slide,
-    Crossfade
-};
-
-enum class Easing {
-    Linear,
-    EaseIn,
-    EaseOut,
-    EaseInOut
-};
-
-struct LayerTransform {
-    float alpha = 1.0f;
-    float scaleX = 1.0f;
-    float scaleY = 1.0f;
-    float offsetX = 0.0f;
-    float offsetY = 0.0f;
-};
-
-struct TransitionState {
-    ScreenId from;
-    ScreenId to;
-    TransitionKind kind = TransitionKind::CutFadeIn;
-    Easing easing = Easing::Linear;
-    float elapsedMs = 0.0f;
-    float durationMs = 200.0f;
-    LayerTransform outgoing;
-    LayerTransform incoming;
-    bool active = false;
-};
-```
-
-Avoid storing pointers to short-lived screen objects in transition state. Prefer stable screen identifiers and renderer-owned screen instances/resources.
-
-## 8. Timing and update loop
-
-Use a monotonic clock for UI animation because the game's simulation clock may stop while paused. The clock source must be available on the Android target and must not move backward.
-
-Important corrections to the reference pseudocode:
-
-- Do not use one mutable `lastMonotonicMs` from both pause handling and frame updates without a clear ownership rule.
-- Calculate frame delta once per frame in a central clock/timing service.
-- Clamp unusually large deltas after stalls; do not silently replace every delta above 100 ms with a nominal 16.67 ms if that would make transitions run at the wrong speed. A bounded delta prevents giant jumps, while a fixed-step accumulator is only needed for simulations that require it.
-- Pausing the world and navigating between menu pages are separate operations.
-- Only call world pause/resume when entering or leaving the overall paused mode, not for internal menu navigation.
-
-Illustrative update sequence:
-
-```cpp
-void FrameUpdate(double nowMs) {
-    const float uiDtMs = uiClock.ConsumeDelta(nowMs); // monotonic, bounded
-
-    inputManager.Poll();
-    inputManager.Dispatch(menuStateManager, mapController);
-
-    animationController.Update(uiDtMs);
-    transitionManager.Update(uiDtMs);
-
-    if (menuStateManager.CurrentScreen() == ScreenId::MAP) {
-        mapController.Update(uiDtMs);
-    }
-
-    layerRenderer.BeginFrame();
-    layerRenderer.DrawBackgroundAndScrim(menuStateManager, transitionManager);
-    layerRenderer.DrawOutgoingLayer(menuStateManager, transitionManager);
-    layerRenderer.DrawIncomingLayer(menuStateManager, transitionManager);
-    layerRenderer.DrawPromptsAndOverlay(menuStateManager);
-    layerRenderer.EndFrame();
-
-    transitionManager.FinalizeIfComplete(menuStateManager);
-}
-```
-
-The actual hook location and render phase must be verified against the existing AML/RenderWare integration before implementation.
-
-## 9. Interpolation
-
-Use normalized progress `t = clamp(elapsedMs / durationMs, 0, 1)`. Easing is a function of `t`, and all visual properties derive from the same progress value unless a measured delay is specified.
-
-```cpp
-float Ease(Easing easing, float t) {
-    t = std::max(0.0f, std::min(t, 1.0f));
-
-    switch (easing) {
-        case Easing::Linear:
-            return t;
-        case Easing::EaseIn:
-            return t * t;
-        case Easing::EaseOut: {
-            const float inv = 1.0f - t;
-            return 1.0f - inv * inv;
-        }
-        case Easing::EaseInOut:
-            return t * t * (3.0f - 2.0f * t);
-    }
-    return t;
-}
-```
-
-For the currently reported page-change behavior, the provisional configuration is:
-- outgoing page: removed at transition start (hard cut);
-- incoming page alpha: 0 → 1;
-- background scrim: follows the same linear 0 → 1 envelope;
-- duration: configurable, default candidate 190 ms (not a universal constant);
-- scale and offsets: unchanged.
-
-The 190 ms value is only a convenient midpoint of the earlier 183–200 ms observation. Keep it in configuration until remeasured.
-
-## 10. RenderWare layer rendering
-
-The renderer should:
-1. establish the required alpha-blend and vertex-alpha render states;
-2. draw the background/scrim;
-3. draw the outgoing/incoming screen layers in the correct order;
-4. restore the previous RenderWare states on every exit path.
-
-Use existing native menu drawing facilities wherever possible. Do not assume arbitrary UI widgets expose alpha modulation; verify the upstream menu renderer's APIs first. If native menu components cannot be faded individually, evaluate a small, controlled rendering adapter rather than introducing a full-screen shader.
-
-Performance constraints:
-- no heap allocations in per-frame update or draw paths;
-- reuse screen and animation objects;
-- avoid repeated texture loads;
-- avoid full-screen blur until its cost and source are understood;
-- keep calculations simple (a few floats per layer);
-- test on the target ARM32 device.
-
-## 11. Pause lifecycle
-
-Keep world pause state independent from menu screen state.
-
-Illustrative lifecycle:
-
-```cpp
-void EnterPauseMenu() {
-    if (!gamePauseController.IsWorldPaused()) {
-        gamePauseController.PauseWorld();
-    }
-    menuStateManager.RequestScreenChange(ScreenId::PAUSE);
-}
-
-void LeavePauseMenuForGameplay() {
-    menuStateManager.RequestScreenChange(ScreenId::GAMEPLAY);
-    // Resume world at the verified safe point in the game's lifecycle.
-    gamePauseController.ResumeWorld();
-}
-
-void NavigateInsidePause(ScreenId target) {
-    // PAUSE, MAP, BRIEF, STATS, OPTIONS and GAME remain within paused mode.
-    menuStateManager.RequestScreenChange(target);
-}
-```
-
-The precise ordering of world resume and screen transition is not fixed by the reference video. It must be tested to avoid gameplay advancing behind a still-visible menu.
-
-## 12. Map behavior
-
-MapController owns map-local behavior:
+| Main menu | Vertical menu over a darkened background | Separate page layout and selection/input state |
+| Options | Category changes update the settings/detail panels while retaining the page structure | Treat category selection as panel state, not necessarily a full page transition |
+| Pause | Pause page shows a centered map preview with navigation categories below | Pause layout is distinct from full Map |
+| Pause → Map | Between approximately 34.5 s and 36.0 s the small map preview gives way to a larger map view | A dedicated map-opening transition is plausible; exact transform is not established by these samples |
+| Map interaction | From approximately 36 s onward the map scale and visible region change repeatedly | Zoom/pan are map viewport operations, not generic screen transitions |
+| Map → Pause | Around 42 s the small Pause map preview is visible again | Reverse navigation restores the Pause presentation; exact interpolation is not measured |
+| Backdrop | Pause/Map appears over a dark, soft-focus gameplay backdrop | Whether this is live blur, a cached image, or a game effect is unverified |
+
+The Pause-to-Map sequence must not be represented as one generic fade. It contains at least two conceptually separate behaviors: entering the Map page and manipulating the map viewport.
+
+## 3. SAAM transition architecture
+
+### 3.1 Page transitions
+Owns source/destination page state, duration, easing and completion. The existing first slice uses a black foreground scrim that fades away after the game's native menu API has switched to the new screen.
+
+Current limitations:
+- only SAAM callbacks request this effect;
+- native Back and stock frontend transitions are not intercepted;
+- native menu widgets are not individually alpha-modulated;
+- the 190 ms default is provisional, not a universal measured constant.
+
+### 3.2 Panel updates
+Options categories and similar tabs should update their data/panel state without rebuilding the whole navigation stack unless the native frontend requires it.
+
+### 3.3 Map viewport controller
+Separate module responsibilities:
 - zoom level and zoom limits;
-- pan offset and bounds;
-- cursor position;
-- category filters;
-- selected map item and its information panel.
+- pan offset and map bounds;
+- cursor and selected location;
+- map filters and detail panel;
+- opening/closing shared map presentation.
 
-Opening/closing Map is a separate screen transition. Do not conflate map zoom with screen zoom. If frame-level analysis confirms the Pause map card expands into the full Map view, implement a dedicated shared-element/container transition only after determining whether the map content itself remains continuous between both states.
+No viewport transform is enabled yet. The current repository does not expose a verified SAAM-owned map renderer or a safe native map input hook. Drawing fake zoom buttons without changing the game's map state would be misleading.
 
-## 13. Verification plan
+### 3.4 Pause lifecycle
+Pause/resume of world simulation must be independent from movement between Pause, Map, Brief, Stats and Options. Internal navigation must not resume and pause the world repeatedly.
 
-Before enabling each effect by default, capture source-video frames at native frame rate (or the highest available rate) around the event and record:
+## 4. Functional input architecture
 
-- source and destination screen;
-- first changed frame and last transition frame;
-- frame rate and exact timestamps;
-- alpha/position/scale estimates for stable regions;
-- whether the background changes independently;
-- whether the world is frozen;
-- confidence and measurement method.
+Every visible control must map to a semantic action and a game-side callback. A button is not complete merely because it receives touch input or changes its highlight.
 
-Priority order:
-1. Gameplay → Pause and Pause → Gameplay.
-2. Pause → Map and Map → Pause.
-3. Pause → Brief and Stats; Stats category changes.
-4. Pause → Options and Options tab changes.
-5. Pause → Game and Game tab/slot changes.
-6. Selection marker, prompts, spinner, and loading progress.
+Current functional controls:
+- World time sliders call the game's clock API.
+- Weather option calls the game's weather preset API.
+- Restore Natural Weather releases forced weather.
+- Player health and armor buttons write the player's current health/armor fields after checking that the player ped exists.
+- Wanted Level slider calls the player ped's native wanted-level method.
+- Clear Wanted Level sets wanted level to zero.
+- Teleport to Waypoint resolves the game's waypoint blip, streams destination collision, finds ground height and teleports the player/current vehicle.
 
-For each observation, store the evidence and confidence in a transition table. Do not mark a transition as measured solely because two low-rate samples differ.
+For each new control, document: input source, callback, game API, preconditions, failure behavior and runtime test.
 
-## 14. Implementation milestones
+## 5. Module responsibilities
 
-### Milestone A — architecture only
-- Add state and transition interfaces without changing existing menu behavior.
-- Add deterministic unit tests for interpolation and transition completion.
-- Confirm the project toolchain and C++ standard support the chosen implementation.
+- **MenuStateManager:** logical page and selected subcategory.
+- **TransitionManager:** page transition lifecycle only.
+- **PanelController:** category-specific panel state.
+- **MapController:** map zoom/pan/cursor/filter state.
+- **PlayerActions:** health, armor, wanted level and later verified player operations.
+- **WorldActions:** clock, weather and other verified world operations.
+- **InputManager:** translates touch/controller input to semantic commands.
+- **GamePauseController:** owns world pause/resume lifecycle.
+- **LayerRenderer:** draws SAAM-owned layers and restores RenderWare states.
 
-### Milestone B — confirmed fade primitive
-- Implement cut + synchronized linear fade-in for the specific page transitions where evidence exists.
-- Keep duration configurable.
-- Test alpha blending and RenderWare state restoration.
+## 6. Implementation milestones
 
-### Milestone C — pause and map
-- Implement only after frame-level evidence defines pause and map behavior.
-- Keep map zoom/pan independent from screen transition progress.
+### Completed in source (not yet device-verified)
+- Native title/Pause/Settings entries and SAAM hub.
+- World controls and waypoint teleport.
+- Player health/armor restore and wanted-level controls.
+- Configurable fade-in reveal for SAAM-owned screen openings.
 
-### Milestone D — remaining screens and polish
-- Add Brief, Stats, Options, and Game transitions.
-- Add staggered entrance animations only for elements with supporting evidence.
-- Measure CPU cost and test on the target ARM32 device.
+### Next
+1. Verify the ARM32 workflow and install the artifact on GTA SA Android 2.00.
+2. Confirm callbacks execute correctly in gameplay and when the player is unavailable.
+3. Identify the game's native map screen entry, rendering path and input path.
+4. Implement map viewport zoom/pan and Pause↔Map presentation without inventing a parallel map.
+5. Hook native Back/page-stack changes only after verifying the exact AML/Android 2.00 symbols.
 
-## 15. Acceptance criteria
+## 7. Acceptance criteria
 
-- ARM32 build remains successful.
-- Existing native menu entry points and screens continue to work.
-- No crashes or RenderWare state leakage during repeated navigation.
-- No per-frame heap allocation in animation update/render paths.
-- UI animation continues while world simulation is paused.
-- Internal navigation does not resume or pause the world repeatedly.
-- Every enabled transition has an evidence status and configurable duration/easing.
-- Unverified effects remain disabled or clearly marked experimental.
-- Device compatibility is not claimed until tested on GTA SA Android 2.00 with AML Core 1.3.0+.
-
-## 16. Current decision
-
-Implement the architecture incrementally. The only transition primitive currently suitable for an initial implementation is the provisional **hard cut + synchronized linear fade-in** for the page changes measured in the earlier selected-frame analysis. The initial menu entrance may use per-layer delays after verification. Pause, Map, Brief, Stats, and Game effects remain uncommitted pending higher-rate inspection.
-
-
-## 17. First implementation slice (2026-12-06)
-
-The repository now contains an initial ARM32 implementation of a **black-scrim fade-in reveal**:
-
-- `native/transition_manager.h/.cpp`: allocation-free transition state, normalized progress, clamped linear interpolation, and configurable duration.
-- `native/transition_overlay.h/.cpp`: RenderWare/ImGui foreground scrim. The render callback consumes transition requests using atomics, so menu callbacks do not directly mutate render-thread animation state.
-- `native/menu_demo.cpp`: requests the reveal when opening the SAAM hub from the title/Pause/Settings menus and when opening the World, Player, or Tools screens.
-- `native/main.cpp`: initializes the ImGui/RenderWare backend. If initialization fails, the native menu continues without the visual effect.
-- `.github/workflows/android.yml`: copies and compiles the new sources into the ARM32 plugin.
-
-**Current effect:** the screen has already changed through the game's native menu API; a full-screen black foreground scrim starts opaque and fades to transparent over a default 190 ms. This is a reveal approximation of the measured page fade-in, not alpha modulation of individual native menu widgets.
-
-**Current scope limitations:**
-- Only SAAM navigation actions routed through SAAM callbacks trigger this fade.
-- Back navigation, stock GTA frontend transitions, and category changes internal to the game's native menu are not intercepted.
-- The implementation has not yet been verified on the target phone.
-- The 190 ms duration remains configurable and provisional.
-
-The next milestone is to confirm the ARM32 workflow and on-device behavior. Do not claim full TrueMenu-style screen transition coverage until native menu stack transitions can be observed and intercepted safely.
+- ARM32 build succeeds.
+- Each visible control invokes its documented game-side action.
+- Unavailable-player cases fail safely and do not dereference null pointers.
+- Repeated navigation does not corrupt the native menu stack.
+- No false claim of map, save/load, stats, or pause functionality before their native operations are connected.
+- Device compatibility is claimed only after testing on the target phone.
