@@ -20,7 +20,14 @@ temporary Actions workspace rather than copied into this repository.
 The first animation slice uses the template's shared ImGui/RenderWare backend to draw a temporary black
 foreground scrim over the game's already-switched native menu. The scrim fades linearly from opaque to
 transparent (190 ms default) when opening the SAAM hub from the title/Pause/Settings frontend or opening
-World, Player, or Tools from the SAAM hub.
+World, Player, or Tools from the SAAM hub. This remains a reveal overlay, not a full screen-stack transition engine.
+
+## Functional gameplay callbacks
+The World screen applies clock and weather changes through the pinned game's plugin SDK. The Player screen now
+has real callbacks for restoring health, restoring armor, setting wanted level (0–6), and clearing wanted level.
+Tools teleports the player or current vehicle to the active radar waypoint after requesting destination streaming.
+These operations are guarded for an unavailable player and return status text to the logger. The native menu module
+handles touch/controller selection and dispatches callbacks; labels remain informational rather than fake buttons.
 
 This is a reveal transition, not a custom replacement menu. The original GTA frontend still creates and draws
 all menu screens. The transition request is sent by the native tile callback and consumed by the render-thread
