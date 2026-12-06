@@ -12,13 +12,14 @@ advanced in-game trainer menu; it does not port or copy TrueMenu code, assets, o
 
 ## What this project changes
 SAAM adds a native entry to the **title, Pause and Settings menus**, then opens native GTA list/carousel screens. The title-screen entry currently opens the SAAM feature hub; it does not yet replace the stock title-screen layout, background or selection rendering.
-It also uses native Settings rows, options and sliders. It is not limited to a floating visual overlay.
+It also uses native Settings rows, options and sliders. A first transition overlay reveals SAAM's hub and child screens with a configurable linear fade-in; it does not replace the game's native menu renderer or animate stock GTA screens.
 
 ## First milestone
 - World screen: hour/minute controls and weather presets
 - Restore natural weather
 - Tools screen: teleport to map waypoint
 - Player screen reserved for future modules
+- Initial 190 ms fade-in when opening the SAAM hub and its World/Player/Tools screens
 - ARM32-only GitHub Actions artifact
 
 ## Build
@@ -34,4 +35,4 @@ Android_Unprotected/data/com.rockstargames.gtasa/mods/
 CLEO support is planned as a separate script layer. Native menu registration and game-structure operations remain
 in the AML plugin. A CLEO-to-native bridge will be implemented after the base plugin is confirmed working.
 
-See docs/ARCHITECTURE.md for implementation details.
+See docs/ARCHITECTURE.md and docs/SAAM_ANIMATION_ARCHITECTURE.md for implementation details.
