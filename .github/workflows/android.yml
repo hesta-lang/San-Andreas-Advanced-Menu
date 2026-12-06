@@ -40,7 +40,7 @@ jobs:
           cp native/transition_overlay.h build-base/src/transition_overlay.h
           sed -i 's/LOCAL_MODULE    := modtemplate/LOCAL_MODULE    := saam/' build-base/Android.mk
           sed -i 's/^APP_ABI :=.*/APP_ABI := armeabi-v7a/' build-base/Application.mk
-          sed -i '/LOCAL_CFLAGS +=/i LOCAL_SRC_FILES += src/player_actions.cpp src/transition_manager.cpp src/transition_overlay.cpp' build-base/Android.mk
+          sed -i '/^include \\$(BUILD_SHARED_LIBRARY)/i LOCAL_SRC_FILES += src/player_actions.cpp src/transition_manager.cpp src/transition_overlay.cpp' build-base/Android.mk
 
       - name: Build ARM32 plugin
         run: |
